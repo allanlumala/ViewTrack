@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">ViewTrack</string>
+    <string name="nav_live_map">Live Map</string>
+    <string name="nav_fleet">Fleet</string>
+    <string name="nav_geofences">Geofences</string>
+    <string name="nav_playback">Playback</string>
+    <string name="nav_alerts">Alerts</string>
+    <string name="connect_traccar_title">Sign in to ViewTrack</string>
+    <string name="connect_traccar_subtitle">Sign in with your Traccar username and password to stream live GPS positions, geofences, and engine commands.</string>
+    <string name="notification_channel_geofence_name">Geofence Alerts</string>
+    <string name="notification_channel_geofence_desc">Notifications when tracked vehicles enter or leave defined geofence zones.</string>
+    <string name="action_engine_cut">Cut Engine</string>
+    <string name="action_engine_start">Start Engine</string>
+    <string name="action_sync_now">Sync Now</string>
+</resources>
