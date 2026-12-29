@@ -14,26 +14,47 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Prepare project
         run: |
           # AI Studio's project points at a signing key that is not in the repository; the APK is signed below with your own key
           sed -i -E '/^[[:space:]]*signingConfig[[:space:]]*=?[[:space:]]*signingConfigs\./d' app/build.gradle.kts || true
           # every build gets a higher version code so it installs as an update
           sed -i -E "s/versionCode *= *[0-9]+/versionCode = ${{ github.run_number }}/" app/build.gradle.kts || true
-      - run: chmod +x gradlew && ./gradlew assembleRelease
+      - name: Build release APK
+        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
       - name: Sign APK
         env:
           KS_B64: ${{ secrets.KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          echo "$KS_B64" | base64 -d > ks.jks
-          BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
-          APK=$(find . -name "*release*.apk" | head -1)
-         $ANDROID_HOME/build-tools/$BT/apksigner sign --ks ks.jks \
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT=$(ls -1 "$SDK_ROOT/build-tools" | sort -V | tail -1)
+          APK=$(find app/build/outputs/apk/release -maxdepth 1 -name "*.apk" | head -1)
+          if [ -z "$APK" ]; then
+            echo "Error: Release APK not found under app/build/outputs/apk/release" >&2
+            exit 1
+          fi
+          if [ -n "$KS_B64" ]; then
+            printf '%s' "$KS_B64" | tr -d '[:space:]' | base64 -d > ks.jks
+          elif [ -f debug.keystore.base64 ]; then
+            echo "Warning: KEYSTORE_B64 secret is not set; using fallback debug keystore."
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > ks.jks
+            KS_PASS="android"
+            KS_ALIAS="androiddebugkey"
+          else
+            echo "Error: KEYSTORE_B64 secret is not set." >&2
+            exit 1
+          fi
+          "$SDK_ROOT/build-tools/$BT/zipalign" -f -p 4 "$APK" aligned.apk
+          "$SDK_ROOT/build-tools/$BT/apksigner" sign --ks ks.jks \
             --ks-pass "pass:$KS_PASS" --ks-key-alias "$KS_ALIAS" \
             --key-pass "pass:$KS_PASS" --out viewtrack.apk aligned.apk
+          "$SDK_ROOT/build-tools/$BT/apksigner" verify viewtrack.apk
+          rm -f ks.jks aligned.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('build-{0}', github.run_number) }}

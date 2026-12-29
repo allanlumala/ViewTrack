@@ -4,3 +4,12 @@ dist
 .env.local
 .DS_Store
 *.log
+.gradle/
+.kotlin/
+.build-outputs/
+build/
+app/build/
+debug.keystore
+ks.jks
+aligned.apk
+viewtrack.apk
