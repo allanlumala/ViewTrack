@@ -1,0 +1,6 @@
+{
+  "name": "ViewTrack",
+  "description": "Real-time Traccar GPS fleet tracking on OpenStreetMap with geofence alerts, engine cut/start commands, historical route playback, and local Room storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
