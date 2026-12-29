@@ -31,10 +31,9 @@ jobs:
           echo "$KS_B64" | base64 -d > ks.jks
           BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
           APK=$(find . -name "*release*.apk" | head -1)
-          $ANDROID_HOME/build-tools/$BT/zipalign -f -p 4 "$APK" aligned.apk
-          $ANDROID_HOME/build-tools/$BT/apksigner sign --ks ks.jks \
-            --ks-pass pass:$KS_PASS --ks-key-alias $KS_ALIAS \
-            --key-pass pass:$KS_PASS --out viewtrack.apk aligned.apk
+         $ANDROID_HOME/build-tools/$BT/apksigner sign --ks ks.jks \
+            --ks-pass "pass:$KS_PASS" --ks-key-alias "$KS_ALIAS" \
+            --key-pass "pass:$KS_PASS" --out viewtrack.apk aligned.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('build-{0}', github.run_number) }}
