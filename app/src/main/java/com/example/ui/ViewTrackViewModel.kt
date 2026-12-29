@@ -24,6 +24,7 @@ import com.example.model.MovementState
 import com.example.model.ReportRangePreset
 import com.example.model.ReportsUiState
 import com.example.model.RouteTimePreset
+import com.example.model.SubscriptionGatePhase
 import com.example.model.SubscriptionUiState
 import com.example.model.TraccarAuthMode
 import com.example.model.TraccarConnectionConfig
@@ -133,12 +134,17 @@ class ViewTrackViewModel(application: Application) : AndroidViewModel(applicatio
 
     val subscriptionUi: StateFlow<SubscriptionUiState> = subscriptionController.state
 
+    private val _showTopWarningBanner = MutableStateFlow(false)
+    val showTopWarningBanner: StateFlow<Boolean> = _showTopWarningBanner.asStateFlow()
+
     private var basicAuth: String? = null
     private var userLabel: String = ""
     private var webSocket: WebSocket? = null
     private var reconnectJob: Job? = null
     private var pollJob: Job? = null
     private var playbackJob: Job? = null
+    private var warningBannerTimerJob: Job? = null
+    private var warningBannerStartedForSession: Boolean = false
 
     val geofences: StateFlow<List<GeofenceEntity>> = repository.observeGeofences()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -234,6 +240,26 @@ class ViewTrackViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
 
+        // Show top-bar expiry warning banner for the first 1 minute after logging in
+        viewModelScope.launch {
+            combine(_showLoginPage, subscriptionUi) { loginVisible, sub ->
+                !loginVisible && sub.phase == SubscriptionGatePhase.ALLOWED
+            }.distinctUntilChanged().collect { isAllowedSession ->
+                if (isAllowedSession && !warningBannerStartedForSession) {
+                    warningBannerStartedForSession = true
+                    warningBannerTimerJob?.cancel()
+                    _showTopWarningBanner.value = true
+                    warningBannerTimerJob = viewModelScope.launch {
+                        delay(60_000L)
+                        _showTopWarningBanner.value = false
+                    }
+                } else if (!isAllowedSession) {
+                    warningBannerTimerJob?.cancel()
+                    _showTopWarningBanner.value = false
+                }
+            }
+        }
+
         // Clear stale selected/playback device if removed
         viewModelScope.launch {
             vehicles.collect { list ->
@@ -263,17 +289,23 @@ class ViewTrackViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
 
-        // Scheduled 30-day update check on startup
+        // Scheduled 7-day update check on startup
+        checkUpdatesIfDue()
+    }
+
+    private fun checkUpdatesIfDue() {
         val up = prefs.getUpdateState()
         val hasFolder = DriveUpdateParser.extractDriveFolderId(up.driveFolderInput) != null
         val isDue = up.lastUpdateCheckMs == null ||
             System.currentTimeMillis() - up.lastUpdateCheckMs >= PreferencesStore.UPDATE_CHECK_INTERVAL_MS
         if (up.autoUpdateCheckEnabled && hasFolder && isDue) {
-            checkForUpdatesNow()
+            checkForUpdatesNow(manual = false)
         }
     }
 
     fun onAppForeground() {
+        // Also re-check Google Drive updates every 7 days when returning to the app
+        checkUpdatesIfDue()
         if (_showLoginPage.value) return
         viewModelScope.launch {
             subscriptionController.evaluatePeriodicOrForeground(trigger7DayCheck = true) {
@@ -439,6 +471,9 @@ class ViewTrackViewModel(application: Application) : AndroidViewModel(applicatio
         _authError.value = signOutMessage
         prefs.clearSessionCredentials()
         _connectionStatus.value = ConnectionStatus.Disconnected
+        warningBannerTimerJob?.cancel()
+        warningBannerStartedForSession = false
+        _showTopWarningBanner.value = false
         _showLoginPage.value = true
         _feedbackBanner.value = signOutMessage ?: "Signed out of Traccar"
     }
@@ -1137,7 +1172,7 @@ class ViewTrackViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun checkForUpdatesNow() {
+    fun checkForUpdatesNow(manual: Boolean = true) {
         if (_isCheckingUpdates.value) return
         viewModelScope.launch {
             _isCheckingUpdates.value = true
@@ -1148,8 +1183,10 @@ class ViewTrackViewModel(application: Application) : AndroidViewModel(applicatio
                     apiKey = currentUpdate.driveApiKey
                 )
                 val highest = check.highestRelease
+                val isNewerRelease = highest != null &&
+                    highest.versionNumber > check.currentVersionNumber
                 val statusMsg = when {
-                    check.isUpdateAvailable && highest != null ->
+                    isNewerRelease && highest != null ->
                         "Update ${highest.versionName} available (${highest.file.name})"
                     highest != null ->
                         "Up to date (${check.currentVersionName}; latest on Drive is ${highest.versionName})"
@@ -1159,18 +1196,27 @@ class ViewTrackViewModel(application: Application) : AndroidViewModel(applicatio
                         "No ViewTrack VTn release files found (${check.totalFilesFound} files scanned)"
                 }
 
+                val shouldNotify = isNewerRelease && highest != null &&
+                    (manual || currentUpdate.lastNotifiedVersionNumber != highest.versionNumber)
+
                 prefs.saveUpdateState(
                     currentUpdate.copy(
                         lastUpdateCheckMs = check.checkedAtMs,
                         lastCheckMessage = statusMsg,
-                        availableVersionNumber = if (check.isUpdateAvailable) highest?.versionNumber else null,
-                        availableVersionName = if (check.isUpdateAvailable) highest?.versionName else null,
-                        availableFileName = if (check.isUpdateAvailable) highest?.file?.name else null,
-                        availableDownloadUrl = if (check.isUpdateAvailable) highest?.file?.downloadUrl else null
+                        availableVersionNumber = if (isNewerRelease) highest?.versionNumber else null,
+                        availableVersionName = if (isNewerRelease) highest?.versionName else null,
+                        availableFileName = if (isNewerRelease) highest?.file?.name else null,
+                        availableDownloadUrl = if (isNewerRelease) highest?.file?.downloadUrl else null,
+                        lastNotifiedVersionNumber = when {
+                            isNewerRelease && highest != null ->
+                                if (shouldNotify) highest.versionNumber else currentUpdate.lastNotifiedVersionNumber
+                            else -> null
+                        }
                     )
                 )
 
-                if (check.isUpdateAvailable && highest != null) {
+                // Only alert/notify when Drive has a strictly newer version number than this app
+                if (shouldNotify && highest != null) {
                     syncEngine.emitRealtimeAlert(
                         alert = AlertEventEntity(
                             deviceId = 0,
@@ -1188,23 +1234,28 @@ class ViewTrackViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 }
 
-                _feedbackBanner.value = when {
-                    check.isUpdateAvailable && highest != null ->
-                        "New version ${highest.versionName} found on Google Drive"
-                    highest != null ->
-                        "Up to date on ${check.currentVersionName} (Drive latest: ${highest.versionName})"
-                    else ->
-                        "No ViewTrack VTn updates found in Google Drive folder"
+                if (manual || shouldNotify) {
+                    _feedbackBanner.value = when {
+                        isNewerRelease && highest != null ->
+                            "New version ${highest.versionName} found on Google Drive"
+                        highest != null ->
+                            "Up to date on ${check.currentVersionName} (Drive latest: ${highest.versionName})"
+                        else ->
+                            "No ViewTrack VTn updates found in Google Drive folder"
+                    }
                 }
             } catch (err: Exception) {
                 val msg = err.message ?: "Could not check Google Drive for updates"
+                // Only push forward lastUpdateCheckMs on manual checks so failed auto-checks retry next open
                 prefs.saveUpdateState(
                     prefs.getUpdateState().copy(
-                        lastUpdateCheckMs = System.currentTimeMillis(),
+                        lastUpdateCheckMs = if (manual) System.currentTimeMillis() else prefs.getUpdateState().lastUpdateCheckMs,
                         lastCheckMessage = msg
                     )
                 )
-                _feedbackBanner.value = msg
+                if (manual) {
+                    _feedbackBanner.value = msg
+                }
             } finally {
                 _isCheckingUpdates.value = false
             }
@@ -1223,7 +1274,7 @@ class ViewTrackViewModel(application: Application) : AndroidViewModel(applicatio
                 driveApiKey = apiKey.trim()
             )
         )
-        checkForUpdatesNow()
+        checkForUpdatesNow(manual = true)
     }
 
     override fun onCleared() {

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
@@ -75,6 +76,7 @@ import com.example.domain.DriveUpdateParser
 import com.example.model.AppRoute
 import com.example.model.ConnectionStatus
 import com.example.model.SubscriptionGatePhase
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.rememberMmToDp
 import com.example.ui.components.ConnectTraccarDialog
 import com.example.ui.components.SubscriptionBlockedScreen
@@ -130,6 +132,7 @@ fun ViewTrackAppShell(
     val isCheckingUpdates by viewModel.isCheckingUpdates.collectAsStateWithLifecycle()
     val reportsState by viewModel.reportsState.collectAsStateWithLifecycle()
     val subscriptionUi by viewModel.subscriptionUi.collectAsStateWithLifecycle()
+    val showTopWarningBanner by viewModel.showTopWarningBanner.collectAsStateWithLifecycle()
 
     val vehicles by viewModel.vehicles.collectAsStateWithLifecycle()
     val geofences by viewModel.geofences.collectAsStateWithLifecycle()
@@ -225,7 +228,8 @@ fun ViewTrackAppShell(
         }
     }
 
-    val showExpiryWarningBanner = subscriptionUi.phase == SubscriptionGatePhase.ALLOWED &&
+    val showExpiryWarningBanner = showTopWarningBanner &&
+        subscriptionUi.phase == SubscriptionGatePhase.ALLOWED &&
         subscriptionUi.data != null &&
         subscriptionUi.data?.admin == false &&
         (subscriptionUi.remainingMs ?: 0L) in 1L..SubscriptionSupport.WARNING_THRESHOLD_MS
@@ -256,13 +260,16 @@ fun ViewTrackAppShell(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
+                                val isDark = LocalIsDarkTheme.current
                                 Image(
-                                    painter = painterResource(id = R.drawable.viewtrack_logo),
+                                    painter = painterResource(
+                                        id = if (isDark) R.drawable.viewtrack_logo_dark else R.drawable.viewtrack_logo_light
+                                    ),
                                     contentDescription = "ViewTrack",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(RoundedCornerShape(7.dp))
+                                        .size(30.dp)
+                                        .clip(CircleShape)
                                 )
 
                                 Text(
@@ -460,6 +467,7 @@ fun ViewTrackAppShell(
                         onCancelGeofencePlacement = viewModel::cancelGeofencePlacement,
                         onSaveGeofence = viewModel::saveGeofence,
                         onOpenConnectDialog = openConnect,
+                        onAddDevice = viewModel::addDevice,
                         onFeedback = { msg -> localToastMessage = msg }
                     )
 
@@ -564,11 +572,11 @@ fun ViewTrackAppShell(
             onDismissRequest = { dismissedUpdateVersion = pendingVersion },
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
-                Text("Update $versionTitle Available", style = MaterialTheme.typography.titleMedium)
+                Text("Install $versionTitle?", style = MaterialTheme.typography.titleMedium)
             },
             text = {
                 Text(
-                    text = "A newer release ($versionTitle \u2014 ${updateState.availableFileName ?: "ViewTrack_VT$pendingVersion.apk"}) was found on Google Drive. Current version is ${DriveUpdateParser.formatVersionName(viewModel.currentReleaseNumber)}.",
+                    text = "A newer version ($versionTitle \u2014 ${updateState.availableFileName ?: "ViewTrack_VT$pendingVersion.apk"}) was found on Google Drive. You are currently on ${DriveUpdateParser.formatVersionName(viewModel.currentReleaseNumber)}.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -578,14 +586,16 @@ fun ViewTrackAppShell(
                     onClick = {
                         dismissedUpdateVersion = pendingVersion
                         AndroidIntents.openExternalUrl(context, pendingUrl)
-                    }
+                    },
+                    modifier = Modifier.testTag("update_install_button")
                 ) {
-                    Text("Download")
+                    Text("Install")
                 }
             },
             dismissButton = {
                 OutlinedButton(
-                    onClick = { dismissedUpdateVersion = pendingVersion }
+                    onClick = { dismissedUpdateVersion = pendingVersion },
+                    modifier = Modifier.testTag("update_later_button")
                 ) {
                     Text("Later")
                 }

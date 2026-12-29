@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -169,7 +170,7 @@ fun FleetScreen(
                     .padding(horizontal = 16.dp)
             ) {
                 if (vehicles.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(16.dp))
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
@@ -217,6 +218,40 @@ fun FleetScreen(
                 }
 
                 when {
+                    vehicles.isEmpty() && connectionStatus is ConnectionStatus.Connecting -> {
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 16.dp)
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.padding(24.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(36.dp),
+                                    strokeWidth = 3.dp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "Loading vehicles...",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = "Syncing live vehicle locations and telemetry.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+
                     vehicles.isEmpty() -> {
                         Surface(
                             shape = RoundedCornerShape(22.dp),
@@ -224,7 +259,7 @@ fun FleetScreen(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 24.dp)
+                                .padding(top = 16.dp)
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -238,15 +273,15 @@ fun FleetScreen(
                                     modifier = Modifier.size(44.dp)
                                 )
                                 Text(
-                                    text = if (isConnected) "No Traccar Vehicles Registered" else "Connect Your Traccar Account",
+                                    text = if (isConnected) "No vehicles yet" else "Connect your account",
                                     style = MaterialTheme.typography.titleMedium,
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
                                     text = if (isConnected) {
-                                        "Tap Add Vehicle to register a new tracker IMEI on your Traccar account."
+                                        "Add your first tracker device to monitor live location, speed, and routes."
                                     } else {
-                                        "Sign in with your Traccar username and password to sync your fleet and store telemetry locally."
+                                        "Sign in to sync your fleet and track devices in real time."
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -264,7 +299,9 @@ fun FleetScreen(
                                         onClick = { showAddDeviceDialog = true },
                                         modifier = Modifier.height(48.dp).testTag("fleet_empty_add_button")
                                     ) {
-                                        Text("Add Vehicle")
+                                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Add device")
                                     }
                                 }
                             }
@@ -291,6 +328,12 @@ fun FleetScreen(
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                                 Text("No matching vehicles", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = "Try adjusting your search or status filter.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
                                 TextButton(
                                     onClick = {
                                         searchQuery = ""
@@ -306,7 +349,7 @@ fun FleetScreen(
                     else -> {
                         LazyColumn(
                             contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
                             items(filteredVehicles, key = { it.device.id }) { vehicle ->
@@ -432,11 +475,11 @@ private fun FleetVehicleCard(
     val statusColor = getStatusColor(vehicle.movementState)
     val hasDriver = vehicle.driverName.trim().isNotEmpty() || vehicle.driverPhone.trim().isNotEmpty()
     val statusLabel = vehicle.parkedDurationText ?: vehicle.movementState.label
-    val metaText = listOf(
+    val subStatusText = listOf(
         statusLabel,
-        vehicle.driverName.trim().ifEmpty { dev.uniqueId },
-        TrackingMath.formatLocalTime(dev.lastUpdateMs)
+        vehicle.driverName.trim().ifEmpty { dev.uniqueId }
     ).joinToString(" \u2022 ")
+    val lastUpdatedLabel = TrackingMath.formatLocalTime(dev.lastUpdateMs)
 
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -446,7 +489,7 @@ private fun FleetVehicleCard(
             .fillMaxWidth()
             .testTag("fleet_vehicle_card_${dev.id}")
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -454,7 +497,7 @@ private fun FleetVehicleCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
@@ -463,7 +506,7 @@ private fun FleetVehicleCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(42.dp)
                             .clip(CircleShape)
                             .background(statusColor.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
@@ -471,17 +514,20 @@ private fun FleetVehicleCard(
                         VehicleSymbolIcon(
                             symbol = dev.vehicleSymbol,
                             tint = statusColor,
-                            size = 18.dp
+                            size = 20.dp
                         )
                     }
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
                                 text = dev.name,
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.titleLarge,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
@@ -493,22 +539,39 @@ private fun FleetVehicleCard(
                                     .background(statusColor)
                             )
                         }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = vehicle.formattedSpeed,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = MonoFontFamily,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "\u2022",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = lastUpdatedLabel,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         Text(
-                            text = metaText,
+                            text = subStatusText,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Text(
-                        text = vehicle.formattedSpeed,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = MonoFontFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
 
                 if (vehicle.driverPhone.trim().isNotEmpty()) {

@@ -51,14 +51,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.MovementState
 import com.example.model.VehicleSymbol
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.ViewTrackColors
 
+@Composable
 fun getStatusColor(state: MovementState): Color {
+    val dark = LocalIsDarkTheme.current
     return when (state) {
-        MovementState.MOVING -> ViewTrackColors.MovingGreen
-        MovementState.PARKED_UNDER_15M -> ViewTrackColors.ParkedAmber
-        MovementState.PARKED_OVER_15M -> ViewTrackColors.ParkedRed
+        MovementState.MOVING -> if (dark) ViewTrackColors.MovingGreen else ViewTrackColors.LightMovingGreen
+        MovementState.PARKED_UNDER_15M -> if (dark) ViewTrackColors.ParkedAmber else ViewTrackColors.LightParkedAmber
+        MovementState.PARKED_OVER_15M -> if (dark) ViewTrackColors.ParkedRed else ViewTrackColors.LightParkedRed
     }
 }
 

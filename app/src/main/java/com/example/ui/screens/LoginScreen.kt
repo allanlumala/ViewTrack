@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -63,6 +64,7 @@ import com.example.R
 import com.example.data.local.PreferencesStore
 import com.example.model.TraccarAuthMode
 import com.example.model.TraccarConnectionConfig
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.MonoFontFamily
 import com.example.util.AndroidIntents
 
@@ -117,27 +119,30 @@ fun LoginScreen(
                 .systemBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 28.dp)
+                .padding(16.dp)
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth()
             ) {
+                val isDark = LocalIsDarkTheme.current
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    shape = CircleShape,
+                    color = if (isDark) Color(0xFF0C1A27) else Color(0xFFFEFEFE),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
                     tonalElevation = 4.dp
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.viewtrack_logo),
+                        painter = painterResource(
+                            id = if (isDark) R.drawable.viewtrack_logo_dark else R.drawable.viewtrack_logo_light
+                        ),
                         contentDescription = "ViewTrack logo",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .padding(10.dp)
-                            .size(64.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .padding(6.dp)
+                            .size(72.dp)
+                            .clip(CircleShape)
                     )
                 }
 

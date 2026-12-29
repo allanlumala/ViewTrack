@@ -107,7 +107,7 @@ fun ReportsScreen(
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -244,9 +244,9 @@ fun ReportsScreen(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(44.dp)
                         )
-                        Text("No Vehicles Available", style = MaterialTheme.typography.titleMedium)
+                        Text("No vehicles yet", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "Sign in and sync a vehicle to view daily summaries, trips, and stop durations.",
+                            text = "Add a device in Fleet or sign in to view daily trip summaries and stops.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -255,8 +255,8 @@ fun ReportsScreen(
                 }
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(bottom = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     item {
@@ -330,19 +330,37 @@ fun ReportsScreen(
 
                     if (reportsState.isLoading && reportsState.trips.isEmpty() && reportsState.stops.isEmpty()) {
                         item {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp)
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                CircularProgressIndicator()
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.padding(24.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(32.dp),
+                                        strokeWidth = 3.dp
+                                    )
+                                    Text("Loading reports...", style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        text = "Fetching trip and stop activity for ${selectedVehicle?.device?.name ?: "this vehicle"}.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         }
                     } else if (activeSection == ReportsSection.TRIPS) {
                         if (reportsState.trips.isEmpty()) {
                             item {
                                 EmptyReportSectionCard(
-                                    title = "No Trips Recorded",
-                                    message = "No completed trips were returned for ${reportsState.rangePreset.label.lowercase()}."
+                                    title = "No trips yet",
+                                    message = "No completed trips were recorded for ${reportsState.rangePreset.label.lowercase()}."
                                 )
                             }
                         } else {
@@ -364,8 +382,8 @@ fun ReportsScreen(
                         if (reportsState.stops.isEmpty()) {
                             item {
                                 EmptyReportSectionCard(
-                                    title = "No Stops Recorded",
-                                    message = "No stops were returned for ${reportsState.rangePreset.label.lowercase()}."
+                                    title = "No stops yet",
+                                    message = "No stops were recorded for ${reportsState.rangePreset.label.lowercase()}."
                                 )
                             }
                         } else {

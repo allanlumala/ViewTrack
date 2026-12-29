@@ -85,7 +85,7 @@ fun AlertsScreen(
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(16.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -127,7 +127,7 @@ fun AlertsScreen(
                     shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth().padding(top = 18.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -140,9 +140,9 @@ fun AlertsScreen(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(44.dp)
                         )
-                        Text("No Alerts Recorded", style = MaterialTheme.typography.titleMedium)
+                        Text("No alerts yet", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "Geofence enter/exit events and engine cut/start commands are stored locally on your device here.",
+                            text = "Geofence enter/exit events and engine commands will appear here once recorded.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -151,8 +151,8 @@ fun AlertsScreen(
                 }
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(top = 12.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(alerts, key = { it.id }) { alert ->

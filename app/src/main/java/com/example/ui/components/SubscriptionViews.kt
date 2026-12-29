@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.ViewTrackColors
 import com.example.util.AndroidIntents
@@ -110,13 +112,16 @@ fun SubscriptionVerifyingScreen() {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.padding(28.dp)
             ) {
+                val isDark = LocalIsDarkTheme.current
                 Image(
-                    painter = painterResource(id = R.drawable.viewtrack_logo),
+                    painter = painterResource(
+                        id = if (isDark) R.drawable.viewtrack_logo_dark else R.drawable.viewtrack_logo_light
+                    ),
                     contentDescription = "ViewTrack",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .size(64.dp)
+                        .clip(CircleShape)
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -326,7 +331,8 @@ fun SubscriptionBlockedScreen(
 fun SubscriptionWarningBanner(
     plan: String,
     remainingMs: Long,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    inlineCard: Boolean = false
 ) {
     if (remainingMs <= 0 || remainingMs > SubscriptionSupport.WARNING_THRESHOLD_MS) return
     val context = LocalContext.current
@@ -335,35 +341,45 @@ fun SubscriptionWarningBanner(
         SubscriptionSupport.buildExpiryWarningMessage(plan, remainingMs)
     }
 
+    val shape = if (inlineCard) RoundedCornerShape(12.dp) else RoundedCornerShape(999.dp)
+    val bgColor = if (inlineCard) ViewTrackColors.WarningAmber.copy(alpha = 0.14f) else Color.Transparent
+
     Surface(
-        color = Color.Transparent,
-        shape = RoundedCornerShape(999.dp),
+        color = bgColor,
+        shape = shape,
         border = BorderStroke(1.dp, ViewTrackColors.WarningAmber.copy(alpha = 0.55f)),
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(shape)
             .clickable { contactOpen = true }
-            .testTag("subscription_warning_banner")
+            .testTag(if (inlineCard) "settings_subscription_warning_banner" else "subscription_warning_banner")
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+            horizontalArrangement = if (inlineCard) Arrangement.Start else Arrangement.Center,
+            modifier = Modifier.padding(
+                horizontal = if (inlineCard) 12.dp else 10.dp,
+                vertical = if (inlineCard) 10.dp else 3.dp
+            )
         ) {
             Icon(
                 imageVector = Icons.Filled.WarningAmber,
                 contentDescription = "Subscription expiry warning",
                 tint = ViewTrackColors.WarningAmber,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(if (inlineCard) 18.dp else 14.dp)
             )
-            Spacer(Modifier.width(5.dp))
+            Spacer(Modifier.width(if (inlineCard) 8.dp else 5.dp))
             Text(
                 text = message,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp),
-                fontWeight = FontWeight.SemiBold,
-                color = ViewTrackColors.WarningAmber,
-                maxLines = 1,
+                style = if (inlineCard) {
+                    MaterialTheme.typography.bodySmall
+                } else {
+                    MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
+                },
+                fontWeight = if (inlineCard) FontWeight.Medium else FontWeight.SemiBold,
+                color = if (inlineCard) MaterialTheme.colorScheme.onSurface else ViewTrackColors.WarningAmber,
+                maxLines = if (inlineCard) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
+                textAlign = if (inlineCard) TextAlign.Start else TextAlign.Center
             )
         }
     }

@@ -3,6 +3,7 @@ package com.example.data.local
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.BuildConfig
+import com.example.domain.DriveUpdateParser
 import com.example.model.AppUpdateState
 import com.example.model.TraccarAuthMode
 import com.example.model.TraccarConnectionConfig
@@ -79,9 +80,24 @@ class PreferencesStore(context: Context) {
             null
         } ?: AppUpdateState()
 
+        val currentReleaseNumber =
+            DriveUpdateParser.parseReleaseNumber(CURRENT_VERSION_NAME) ?: CURRENT_VERSION_CODE
+        val isStalePending = parsed.availableVersionNumber != null &&
+            parsed.availableVersionNumber <= currentReleaseNumber
+
         return parsed.copy(
             driveFolderInput = parsed.driveFolderInput.trim()
-                .ifEmpty { AppUpdateState.DEFAULT_DRIVE_UPDATE_FOLDER }
+                .ifEmpty { AppUpdateState.DEFAULT_DRIVE_UPDATE_FOLDER },
+            availableVersionNumber = if (isStalePending) null else parsed.availableVersionNumber,
+            availableVersionName = if (isStalePending) null else parsed.availableVersionName,
+            availableFileName = if (isStalePending) null else parsed.availableFileName,
+            availableDownloadUrl = if (isStalePending) null else parsed.availableDownloadUrl,
+            lastCheckMessage = if (isStalePending) {
+                "Up to date (${DriveUpdateParser.formatVersionName(currentReleaseNumber)})"
+            } else {
+                parsed.lastCheckMessage
+            },
+            lastNotifiedVersionNumber = parsed.lastNotifiedVersionNumber?.takeIf { it > currentReleaseNumber }
         )
     }
 
@@ -94,9 +110,9 @@ class PreferencesStore(context: Context) {
     }
 
     companion object {
-        const val CURRENT_VERSION_NAME = "ViewTrack VT1"
-        const val CURRENT_VERSION_CODE = 1
-        const val UPDATE_CHECK_INTERVAL_MS = 30L * 24L * 3_600_000L
+        val CURRENT_VERSION_NAME: String = BuildConfig.VERSION_NAME
+        const val CURRENT_VERSION_CODE: Int = BuildConfig.VERSION_CODE
+        const val UPDATE_CHECK_INTERVAL_MS = 7L * 24L * 3_600_000L
 
         private const val KEY_CONFIG = "viewtrack.config.v1"
         private const val KEY_UPDATE_STATE = "viewtrack.update_state.v1"

@@ -89,7 +89,8 @@ data class AppUpdateState(
     val availableVersionName: String? = null,
     val availableFileName: String? = null,
     val availableDownloadUrl: String? = null,
-    val lastCheckMessage: String? = null
+    val lastCheckMessage: String? = null,
+    val lastNotifiedVersionNumber: Int? = null
 ) {
     companion object {
         const val DEFAULT_DRIVE_UPDATE_FOLDER =

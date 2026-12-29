@@ -105,7 +105,7 @@ fun GeofencesScreen(
                     .padding(horizontal = 16.dp)
             ) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission) {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(16.dp))
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = ViewTrackColors.WarningAmber.copy(alpha = 0.15f),
@@ -147,7 +147,7 @@ fun GeofencesScreen(
                         shape = RoundedCornerShape(22.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth().padding(top = 24.dp)
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -160,9 +160,9 @@ fun GeofencesScreen(
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(44.dp)
                             )
-                            Text("No Geofence Zones Yet", style = MaterialTheme.typography.titleMedium)
+                            Text("No geofences yet", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "Create a geofence directly on the map and get instant alerts when vehicles enter or exit.",
+                                text = "Create a geofence on the map to get instant alerts when vehicles enter or exit.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -173,14 +173,14 @@ fun GeofencesScreen(
                             ) {
                                 Icon(Icons.Filled.AddLocationAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Create Geofence on Map")
+                                Text("Add geofence")
                             }
                         }
                     }
                 } else {
                     LazyColumn(
-                        contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
                         items(geofences, key = { it.id }) { zone ->

@@ -17,9 +17,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MyLocation
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -70,6 +73,7 @@ import com.example.model.TraccarConnectionConfig
 import com.example.model.TraccarMapType
 import com.example.model.VehicleSymbol
 import com.example.ui.PlaybackUiState
+import com.example.ui.components.AddDeviceDialog
 import com.example.ui.components.AssignDriverDialog
 import com.example.ui.components.EngineCommandConfirmDialog
 import com.example.ui.components.EnginePinVerifyDialog
@@ -331,6 +335,7 @@ fun LiveTrackingMapScreen(
         syncToServer: Boolean
     ) -> Unit,
     onOpenConnectDialog: () -> Unit,
+    onAddDevice: (String, String, VehicleSymbol) -> Unit,
     onFeedback: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -338,6 +343,7 @@ fun LiveTrackingMapScreen(
 
     var followSelected by remember { mutableStateOf(true) }
     var showVehicleDetails by remember { mutableStateOf(false) }
+    var showAddDeviceDialog by remember { mutableStateOf(false) }
     var showLayersMenu by remember { mutableStateOf(false) }
     var showDeviceMenu by remember { mutableStateOf(false) }
     var showSaveGeofenceModal by remember { mutableStateOf(false) }
@@ -1007,7 +1013,7 @@ fun LiveTrackingMapScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(16.dp)
         ) {
             when {
                 geofenceDraft.isPlacingOnMap -> {
@@ -1082,6 +1088,37 @@ fun LiveTrackingMapScreen(
                     )
                 }
 
+                vehicles.isEmpty() && connectionStatus is ConnectionStatus.Connecting -> {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        tonalElevation = 8.dp,
+                        modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth()
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(20.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(32.dp),
+                                strokeWidth = 3.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Loading vehicles...",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = "Syncing live vehicle locations from your fleet.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
                 vehicles.isEmpty() -> {
                     val isConn = connectionStatus is ConnectionStatus.Connected
                     Surface(
@@ -1092,28 +1129,43 @@ fun LiveTrackingMapScreen(
                         modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth()
                     ) {
                         Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(18.dp)
+                            modifier = Modifier.padding(20.dp)
                         ) {
+                            Icon(
+                                imageVector = Icons.Filled.DirectionsCar,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(36.dp)
+                            )
                             Text(
-                                text = if (isConn) "No Vehicles on This Account Yet" else "Sign in to ViewTrack",
+                                text = if (isConn) "No vehicles yet" else "Sign in to ViewTrack",
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = if (connectionStatus is ConnectionStatus.Connected) {
-                                    "Signed in as ${connectionStatus.userLabel}. Add a tracker device in the Fleet tab or send positions to see live vehicle markers and movement tails."
+                                text = if (isConn) {
+                                    "Add a tracker device to see live positions, movement tails, and alerts on the map."
                                 } else {
-                                    "Sign in with your Traccar username and password to stream real-time GPS vehicle positions, movement tails, geofence alerts, and engine commands."
+                                    "Sign in to stream real-time GPS vehicle positions, geofence alerts, and engine commands."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Button(
-                                onClick = onOpenConnectDialog,
+                                onClick = {
+                                    if (isConn) showAddDeviceDialog = true else onOpenConnectDialog()
+                                },
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("map_empty_primary_button")
                             ) {
-                                Text(if (isConn) "Switch Account" else "Sign In")
+                                if (isConn) {
+                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Add device")
+                                } else {
+                                    Text("Sign In")
+                                }
                             }
                         }
                     }
@@ -1203,6 +1255,16 @@ fun LiveTrackingMapScreen(
                 pendingPinChallenge = null
                 pinError = null
             }
+        )
+    }
+
+    if (showAddDeviceDialog) {
+        AddDeviceDialog(
+            onAdd = { name, uniqueId, symbol ->
+                showAddDeviceDialog = false
+                onAddDevice(name, uniqueId, symbol)
+            },
+            onDismiss = { showAddDeviceDialog = false }
         )
     }
 

@@ -55,11 +55,13 @@ import com.example.data.local.PreferencesStore
 import com.example.domain.DriveUpdateParser
 import com.example.model.AppUpdateState
 import com.example.model.ConnectionStatus
+import com.example.model.SubscriptionGatePhase
 import com.example.model.SubscriptionUiState
 import com.example.model.TraccarConnectionConfig
 import com.example.model.TraccarMapType
 import com.example.ui.components.SetEnginePinDialog
 import com.example.ui.components.SubscriptionSupport
+import com.example.ui.components.SubscriptionWarningBanner
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.ViewTrackColors
 import com.example.util.AndroidIntents
@@ -96,20 +98,25 @@ fun SettingsScreen(
     val hasPin = config.enginePinHash.trim().isNotEmpty()
     val subData = subscriptionUi.data
     val showAccessUntil = subData != null && !subData.admin && subData.exp > 0L
+    val remMs = subscriptionUi.remainingMs
+    val showExpiryWarning = subscriptionUi.phase == SubscriptionGatePhase.ALLOWED &&
+        subData != null &&
+        !subData.admin &&
+        remMs != null &&
+        remMs in 1L..SubscriptionSupport.WARNING_THRESHOLD_MS
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(16.dp)
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .widthIn(max = 680.dp)
                 .fillMaxWidth()
-                .padding(bottom = 28.dp)
         ) {
             // Account
             SettingsCard(title = "Account") {
@@ -128,6 +135,14 @@ fun SettingsScreen(
                     Text(
                         text = "Access until ${SubscriptionSupport.formatAccessUntilDate(subData.exp)}",
                         style = MaterialTheme.typography.labelMedium
+                    )
+                }
+                if (showExpiryWarning && subData != null && remMs != null) {
+                    SubscriptionWarningBanner(
+                        plan = subData.plan,
+                        remainingMs = remMs,
+                        inlineCard = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 if (lastSyncTimeMs != null) {
@@ -159,7 +174,7 @@ fun SettingsScreen(
             // Appearance
             SettingsCard(title = "Appearance") {
                 Text(
-                    text = if (config.darkMode) "Dark mode active (default look)" else "Light mode active (white background)",
+                    text = if (config.darkMode) "Deep maritime navy theme active" else "Crisp cool slate theme active",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -327,21 +342,24 @@ fun SettingsScreen(
                                 )
                             }
                             Text(
-                                text = updateState.lastCheckMessage ?: "Releases follow ViewTrack VTn",
+                                text = updateState.lastCheckMessage ?: "Auto-checks Google Drive every 7 days",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        if (!updateState.availableDownloadUrl.isNullOrBlank()) {
+                        val availableVer = updateState.availableVersionNumber
+                        val availableUrl = updateState.availableDownloadUrl
+                        if (availableVer != null && availableVer > currentReleaseNum && !availableUrl.isNullOrBlank()) {
                             TextButton(
                                 onClick = {
-                                    AndroidIntents.openExternalUrl(context, updateState.availableDownloadUrl)
+                                    AndroidIntents.openExternalUrl(context, availableUrl)
                                 },
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                modifier = Modifier.testTag("settings_install_update_button")
                             ) {
-                                Text("Download ${updateState.availableVersionName ?: "Update"}")
+                                Text("Install ${updateState.availableVersionName ?: "Update"}")
                             }
                         }
                     }
