@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.ViewTrackColors
@@ -323,7 +325,8 @@ fun SubscriptionBlockedScreen(
 @Composable
 fun SubscriptionWarningBanner(
     plan: String,
-    remainingMs: Long
+    remainingMs: Long,
+    modifier: Modifier = Modifier
 ) {
     if (remainingMs <= 0 || remainingMs > SubscriptionSupport.WARNING_THRESHOLD_MS) return
     val context = LocalContext.current
@@ -333,33 +336,33 @@ fun SubscriptionWarningBanner(
     }
 
     Surface(
-        color = ViewTrackColors.WarningAmber.copy(alpha = 0.16f),
-        border = BorderStroke(1.dp, ViewTrackColors.WarningAmber.copy(alpha = 0.35f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
+        color = Color.Transparent,
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.dp, ViewTrackColors.WarningAmber.copy(alpha = 0.55f)),
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
             .clickable { contactOpen = true }
             .testTag("subscription_warning_banner")
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
         ) {
             Icon(
                 imageVector = Icons.Filled.WarningAmber,
-                contentDescription = null,
+                contentDescription = "Subscription expiry warning",
                 tint = ViewTrackColors.WarningAmber,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(14.dp)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(5.dp))
             Text(
                 text = message,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp),
+                fontWeight = FontWeight.SemiBold,
+                color = ViewTrackColors.WarningAmber,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
         }

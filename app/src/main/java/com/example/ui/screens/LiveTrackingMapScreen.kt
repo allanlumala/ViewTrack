@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -336,6 +337,7 @@ fun LiveTrackingMapScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var followSelected by remember { mutableStateOf(true) }
+    var showVehicleDetails by remember { mutableStateOf(false) }
     var showLayersMenu by remember { mutableStateOf(false) }
     var showDeviceMenu by remember { mutableStateOf(false) }
     var showSaveGeofenceModal by remember { mutableStateOf(false) }
@@ -346,6 +348,11 @@ fun LiveTrackingMapScreen(
 
     val selectedVehicle = remember(vehicles, selectedDeviceId) {
         vehicles.firstOrNull { it.device.id == selectedDeviceId }
+    }
+    LaunchedEffect(selectedDeviceId) {
+        if (selectedDeviceId == null) {
+            showVehicleDetails = false
+        }
     }
     val centeredLiveVehicle = remember(selectedVehicle, vehicles) {
         selectedVehicle?.takeIf { it.hasValidCoordinate } ?: vehicles.firstOrNull { it.hasValidCoordinate }
@@ -379,6 +386,7 @@ fun LiveTrackingMapScreen(
                         if (latestGeofenceDraft.isPlacingOnMap) {
                             onUpdateGeofenceDraftCenter(MapLatLng(p.latitude, p.longitude))
                         } else if (!latestPlaybackState.isActive) {
+                            showVehicleDetails = false
                             onSelectDevice(null)
                         }
                         return true
@@ -646,6 +654,7 @@ fun LiveTrackingMapScreen(
                     title = "${v.device.name} \u00b7 ${v.formattedSpeed}"
                     setOnMarkerClickListener { _, _ ->
                         followSelected = true
+                        showVehicleDetails = true
                         onSelectDevice(v.device.id)
                         true
                     }
@@ -712,148 +721,61 @@ fun LiveTrackingMapScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Top Floating Controls
+        // Top Floating Controls — single line, < 20mm from top of screen
         if (!playbackState.isActive) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .padding(12.dp)
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                    border = BorderStroke(1.dp, connColor.copy(alpha = 0.65f)),
+                    tonalElevation = 4.dp,
+                    modifier = Modifier
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onOpenConnectDialog)
+                        .testTag("map_connection_badge")
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                        border = BorderStroke(1.dp, connColor.copy(alpha = 0.65f)),
-                        tonalElevation = 4.dp,
-                        modifier = Modifier
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable(onClick = onOpenConnectDialog)
-                            .testTag("map_connection_badge")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(horizontal = 12.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (connIsLive || connectionStatus is ConnectionStatus.Connecting) {
-                                    Icons.Filled.Wifi
-                                } else {
-                                    Icons.Filled.CloudOff
-                                },
-                                contentDescription = null,
-                                tint = connColor,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = connLabel,
-                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (!geofenceDraft.isPlacingOnMap) {
-                            MapIconSurfaceButton(
-                                onClick = {
-                                    val center = mapView.mapCenter
-                                    val target = selectedVehicle?.takeIf { it.hasValidCoordinate }?.let {
-                                        MapLatLng(it.device.latitude, it.device.longitude)
-                                    } ?: MapLatLng(center.latitude, center.longitude)
-                                    onStartGeofencePlacement(target)
-                                },
-                                tint = MaterialTheme.colorScheme.primary,
-                                contentDescription = "Create Geofence",
-                                testTag = "map_create_geofence_button"
-                            ) {
-                                Icon(Icons.Filled.AddLocationAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
-
-                            Box {
-                                MapIconSurfaceButton(
-                                    onClick = { showLayersMenu = true },
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    contentDescription = "Select Map Type",
-                                    testTag = "map_layers_button"
-                                ) {
-                                    Icon(Icons.Filled.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
-                                }
-                                MapLayersDropdown(
-                                    expanded = showLayersMenu,
-                                    currentMapType = config.mapType,
-                                    onSelect = {
-                                        showLayersMenu = false
-                                        onSetMapType(it)
-                                    },
-                                    onDismiss = { showLayersMenu = false }
-                                )
-                            }
-
-                            MapIconSurfaceButton(
-                                onClick = onSyncNow,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                contentDescription = "Sync Traccar Now",
-                                testTag = "map_sync_button"
-                            ) {
-                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
-
-                            if (vehicles.count { it.hasValidCoordinate } > 1) {
-                                MapIconSurfaceButton(
-                                    onClick = fitAll,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    contentDescription = "Fit All Vehicles",
-                                    testTag = "map_fit_all_button"
-                                ) {
-                                    Icon(Icons.Filled.ZoomOutMap, contentDescription = null, modifier = Modifier.size(18.dp))
-                                }
-                            }
-                        }
-
-                        val activeFollow = followSelected && selectedVehicle != null
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (activeFollow) {
-                                MaterialTheme.colorScheme.primary
+                        Icon(
+                            imageVector = if (connIsLive || connectionStatus is ConnectionStatus.Connecting) {
+                                Icons.Filled.Wifi
                             } else {
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
+                                Icons.Filled.CloudOff
                             },
-                            border = BorderStroke(
-                                1.dp,
-                                if (activeFollow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            contentDescription = null,
+                            tint = connColor,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = connLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = MonoFontFamily,
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp
                             ),
-                            tonalElevation = 4.dp,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable(onClick = recenter)
-                                .testTag("map_recenter_button")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Filled.MyLocation,
-                                    contentDescription = if (followSelected) "Following Vehicle" else "Center & Follow Vehicle",
-                                    tint = if (activeFollow) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
 
                 // Device Selector Dropdown
                 if (vehicles.isNotEmpty() && !geofenceDraft.isPlacingOnMap) {
-                    Box {
+                    Box(modifier = Modifier.weight(1f)) {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = if (selectedVehicle != null) {
                                 MaterialTheme.colorScheme.primaryContainer
                             } else {
@@ -865,25 +787,29 @@ fun LiveTrackingMapScreen(
                             ),
                             tonalElevation = 4.dp,
                             modifier = Modifier
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .fillMaxWidth()
+                                .height(32.dp)
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable { showDeviceMenu = true }
                                 .testTag("map_device_selector")
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(horizontal = 12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp)
                             ) {
                                 VehicleSymbolIcon(
                                     symbol = selectedVehicle?.device?.vehicleSymbol ?: VehicleSymbol.CAR,
                                     tint = selectedVehicle?.let { getStatusColor(it.movementState) }
                                         ?: MaterialTheme.colorScheme.primary,
-                                    size = 18.dp
+                                    size = 14.dp
                                 )
                                 Text(
-                                    text = selectedVehicle?.device?.name ?: "All Devices (${vehicles.size})",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    text = selectedVehicle?.device?.name ?: "All (${vehicles.size})",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontSize = 11.sp,
+                                        lineHeight = 13.sp
+                                    ),
                                     color = if (selectedVehicle != null) {
                                         MaterialTheme.colorScheme.onPrimaryContainer
                                     } else {
@@ -891,16 +817,21 @@ fun LiveTrackingMapScreen(
                                     },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.widthIn(max = 180.dp)
+                                    modifier = Modifier.weight(1f)
                                 )
                                 if (selectedVehicle != null) {
                                     Text(
                                         text = selectedVehicle.formattedSpeed,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
-                                        color = MaterialTheme.colorScheme.primary
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = MonoFontFamily,
+                                            fontSize = 10.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
-                                Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.size(14.dp))
                             }
                         }
 
@@ -954,13 +885,101 @@ fun LiveTrackingMapScreen(
                             }
                         }
                     }
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+
+                if (!geofenceDraft.isPlacingOnMap) {
+                    MapIconSurfaceButton(
+                        onClick = {
+                            val center = mapView.mapCenter
+                            val target = selectedVehicle?.takeIf { it.hasValidCoordinate }?.let {
+                                MapLatLng(it.device.latitude, it.device.longitude)
+                            } ?: MapLatLng(center.latitude, center.longitude)
+                            onStartGeofencePlacement(target)
+                        },
+                        tint = MaterialTheme.colorScheme.primary,
+                        contentDescription = "Create Geofence",
+                        testTag = "map_create_geofence_button"
+                    ) {
+                        Icon(Icons.Filled.AddLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+
+                    Box {
+                        MapIconSurfaceButton(
+                            onClick = { showLayersMenu = true },
+                            tint = MaterialTheme.colorScheme.primary,
+                            contentDescription = "Select Map Type",
+                            testTag = "map_layers_button"
+                        ) {
+                            Icon(Icons.Filled.Layers, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                        MapLayersDropdown(
+                            expanded = showLayersMenu,
+                            currentMapType = config.mapType,
+                            onSelect = {
+                                showLayersMenu = false
+                                onSetMapType(it)
+                            },
+                            onDismiss = { showLayersMenu = false }
+                        )
+                    }
+
+                    MapIconSurfaceButton(
+                        onClick = onSyncNow,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        contentDescription = "Sync Now",
+                        testTag = "map_sync_button"
+                    ) {
+                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+
+                    if (vehicles.count { it.hasValidCoordinate } > 1) {
+                        MapIconSurfaceButton(
+                            onClick = fitAll,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            contentDescription = "Fit All Vehicles",
+                            testTag = "map_fit_all_button"
+                        ) {
+                            Icon(Icons.Filled.ZoomOutMap, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+
+                val activeFollow = followSelected && selectedVehicle != null
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (activeFollow) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (activeFollow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                    ),
+                    tonalElevation = 4.dp,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = recenter)
+                        .testTag("map_recenter_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Filled.MyLocation,
+                            contentDescription = if (followSelected) "Following Vehicle" else "Center & Follow Vehicle",
+                            tint = if (activeFollow) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         } else {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(12.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 MapIconSurfaceButton(
                     onClick = { showLayersMenu = true },
@@ -968,7 +987,7 @@ fun LiveTrackingMapScreen(
                     contentDescription = "Select Map Type",
                     testTag = "map_playback_layers_button"
                 ) {
-                    Icon(Icons.Filled.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Layers, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
                 MapLayersDropdown(
                     expanded = showLayersMenu,
@@ -988,7 +1007,7 @@ fun LiveTrackingMapScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(12.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
             when {
                 geofenceDraft.isPlacingOnMap -> {
@@ -1100,22 +1119,29 @@ fun LiveTrackingMapScreen(
                     }
                 }
 
-                selectedVehicle != null -> {
+                selectedVehicle != null && showVehicleDetails -> {
                     SelectedVehicleCard(
                         vehicle = selectedVehicle,
                         isCommandBusy = commandBusyDeviceId == selectedVehicle.device.id,
                         isFollowing = followSelected,
                         onToggleFollow = { followSelected = !followSelected },
                         onEditDriver = { editingDriverVehicle = selectedVehicle },
-                        onClose = { onSelectDevice(null) },
+                        onClose = {
+                            showVehicleDetails = false
+                            onSelectDevice(null)
+                        },
                         onEngineCutClick = {
                             pendingEngineDialog = PendingMapEngineCommand(selectedVehicle.device, true)
                         },
                         onEngineStartClick = {
                             pendingEngineDialog = PendingMapEngineCommand(selectedVehicle.device, false)
                         },
-                        onPlaybackClick = { onOpenPlayback(selectedVehicle.device.id) },
+                        onPlaybackClick = {
+                            showVehicleDetails = false
+                            onOpenPlayback(selectedVehicle.device.id)
+                        },
                         onAddGeofenceHere = {
+                            showVehicleDetails = false
                             onStartGeofencePlacement(
                                 MapLatLng(selectedVehicle.device.latitude, selectedVehicle.device.longitude)
                             )
@@ -1214,13 +1240,13 @@ private fun MapIconSurfaceButton(
     content: @Composable () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         tonalElevation = 4.dp,
         modifier = Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .size(32.dp)
+            .clip(RoundedCornerShape(10.dp))
             .clickable(onClickLabel = contentDescription, onClick = onClick)
             .testTag(testTag)
     ) {

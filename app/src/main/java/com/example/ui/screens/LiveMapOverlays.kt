@@ -16,12 +16,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -65,6 +68,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.data.local.TrackedVehicleUi
 import com.example.domain.TrackingMath
@@ -76,6 +80,7 @@ import com.example.ui.components.VehicleSymbolIcon
 import com.example.ui.components.getStatusColor
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.ViewTrackColors
+import com.example.ui.theme.rememberCmToDp
 import com.example.util.AndroidIntents
 import java.util.Locale
 import kotlin.math.floor
@@ -100,86 +105,113 @@ fun SelectedVehicleCard(
     val dev = vehicle.device
     val statusColor = getStatusColor(vehicle.movementState)
     val hasDriver = vehicle.driverName.trim().isNotEmpty() || vehicle.driverPhone.trim().isNotEmpty()
+    val maxThreeCmDp = rememberCmToDp(3.0f).coerceIn(136.dp, 189.dp)
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         tonalElevation = 8.dp,
-        modifier = modifier.widthIn(max = 560.dp).fillMaxWidth()
+        modifier = modifier
+            .widthIn(max = 560.dp)
+            .fillMaxWidth()
+            .heightIn(max = maxThreeCmDp)
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(14.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
             // Header
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(30.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(26.dp)
                             .clip(CircleShape)
                             .background(statusColor.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        VehicleSymbolIcon(symbol = dev.vehicleSymbol, tint = statusColor, size = 20.dp)
+                        VehicleSymbolIcon(symbol = dev.vehicleSymbol, tint = statusColor, size = 15.dp)
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = dev.name,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontSize = 13.sp,
+                                lineHeight = 15.sp
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = String.format(Locale.US, "%.5f, %.5f", dev.latitude, dev.longitude),
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = MonoFontFamily,
+                                fontSize = 9.5.sp,
+                                lineHeight = 11.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
                         )
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     if (vehicle.hasValidCoordinate) {
-                        IconButton(
-                            onClick = {
-                                AndroidIntents.shareVehicleLocation(
-                                    context = context,
-                                    vehicleName = dev.name,
-                                    latitude = dev.latitude,
-                                    longitude = dev.longitude,
-                                    formattedSpeed = vehicle.formattedSpeed,
-                                    statusLabel = vehicle.parkedDurationText ?: vehicle.movementState.label,
-                                    lastUpdateMs = dev.lastUpdateMs
-                                )
-                            },
-                            modifier = Modifier.testTag("selected_vehicle_share")
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClickLabel = "Share live location") {
+                                    AndroidIntents.shareVehicleLocation(
+                                        context = context,
+                                        vehicleName = dev.name,
+                                        latitude = dev.latitude,
+                                        longitude = dev.longitude,
+                                        formattedSpeed = vehicle.formattedSpeed,
+                                        statusLabel = vehicle.parkedDurationText ?: vehicle.movementState.label,
+                                        lastUpdateMs = dev.lastUpdateMs
+                                    )
+                                }
+                                .testTag("selected_vehicle_share")
                         ) {
                             Icon(
                                 Icons.Filled.Share,
                                 contentDescription = "Share live location",
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
-                    IconButton(
-                        onClick = onClose,
-                        modifier = Modifier.testTag("selected_vehicle_close")
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClickLabel = "Close vehicle panel", onClick = onClose)
+                            .testTag("selected_vehicle_close")
                     ) {
                         Icon(
                             Icons.Filled.Close,
                             contentDescription = "Close vehicle panel",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
@@ -189,7 +221,9 @@ fun SelectedVehicleCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(24.dp)
             ) {
                 MovementStatusText(
                     movementState = vehicle.movementState,
@@ -198,28 +232,28 @@ fun SelectedVehicleCard(
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = if (isFollowing) MaterialTheme.colorScheme.primary else Color.Transparent,
                         border = BorderStroke(
                             1.dp,
                             if (isFollowing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                         ),
                         modifier = Modifier
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .height(24.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable(onClick = onToggleFollow)
                             .testTag("selected_vehicle_follow_button")
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 12.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp)
                         ) {
                             Text(
                                 text = if (isFollowing) "Following" else "Follow",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                 color = if (isFollowing) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
@@ -231,9 +265,10 @@ fun SelectedVehicleCard(
 
                     Text(
                         text = vehicle.formattedSpeed,
-                        style = MaterialTheme.typography.titleSmall.copy(
+                        style = MaterialTheme.typography.labelLarge.copy(
                             fontFamily = MonoFontFamily,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
                         ),
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -242,20 +277,24 @@ fun SelectedVehicleCard(
 
             // Driver bar
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(26.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 4.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .height(26.dp)
                             .clickable(onClick = onEditDriver)
                             .testTag("selected_vehicle_driver_row")
                     ) {
@@ -263,7 +302,7 @@ fun SelectedVehicleCard(
                             imageVector = if (hasDriver) Icons.Filled.Person else Icons.Filled.PersonAdd,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                         Text(
                             text = if (hasDriver) {
@@ -273,26 +312,33 @@ fun SelectedVehicleCard(
                             } else {
                                 "Tap to assign driver contact"
                             },
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = MonoFontFamily,
+                                fontSize = 10.5.sp
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     if (vehicle.driverPhone.trim().isNotEmpty()) {
-                        IconButton(
-                            onClick = {
-                                if (!AndroidIntents.callPhone(context, vehicle.driverPhone)) {
-                                    onFeedback("Could not open dialer")
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(onClickLabel = "Call driver") {
+                                    if (!AndroidIntents.callPhone(context, vehicle.driverPhone)) {
+                                        onFeedback("Could not open dialer")
+                                    }
                                 }
-                            },
-                            modifier = Modifier.testTag("selected_vehicle_call_driver")
+                                .testTag("selected_vehicle_call_driver")
                         ) {
                             Icon(
                                 Icons.Filled.Phone,
                                 contentDescription = "Call driver",
                                 tint = ViewTrackColors.EngineStartEmerald,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
@@ -301,78 +347,95 @@ fun SelectedVehicleCard(
 
             // Engine Controls
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Button(
                     onClick = onEngineCutClick,
                     enabled = !isCommandBusy,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ViewTrackColors.EngineCutRed,
                         contentColor = Color.White
                     ),
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("selected_vehicle_cut_engine")
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(32.dp)
+                        .testTag("selected_vehicle_cut_engine")
                 ) {
-                    Icon(Icons.Filled.StopCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Cut Engine", style = MaterialTheme.typography.labelMedium)
+                    Icon(Icons.Filled.StopCircle, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Cut Engine", style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), maxLines = 1)
                 }
                 Button(
                     onClick = onEngineStartClick,
                     enabled = !isCommandBusy,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ViewTrackColors.EngineStartEmerald,
                         contentColor = Color.White
                     ),
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("selected_vehicle_start_engine")
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(32.dp)
+                        .testTag("selected_vehicle_start_engine")
                 ) {
-                    Icon(Icons.Filled.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Start Engine", style = MaterialTheme.typography.labelMedium)
+                    Icon(Icons.Filled.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Start Engine", style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), maxLines = 1)
                 }
             }
 
             // Secondary Actions
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 OutlinedButton(
                     onClick = onPlaybackClick,
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("selected_vehicle_playback")
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(28.dp)
+                        .testTag("selected_vehicle_playback")
                 ) {
-                    Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Playback", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    Text("Playback", style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = onAddGeofenceHere,
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("selected_vehicle_zone")
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(28.dp)
+                        .testTag("selected_vehicle_zone")
                 ) {
-                    Icon(Icons.Filled.Map, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.Map, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Zone", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    Text("Zone", style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), maxLines = 1)
                 }
                 Button(
                     onClick = { AndroidIntents.openGoogleMapsDirections(context, dev.latitude, dev.longitude) },
                     enabled = vehicle.hasValidCoordinate,
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurface
                     ),
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("selected_vehicle_find")
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(28.dp)
+                        .testTag("selected_vehicle_find")
                 ) {
-                    Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Find", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    Text("Find", style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), maxLines = 1)
                 }
             }
         }

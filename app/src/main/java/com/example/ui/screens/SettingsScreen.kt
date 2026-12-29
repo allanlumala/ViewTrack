@@ -111,8 +111,8 @@ fun SettingsScreen(
                 .fillMaxWidth()
                 .padding(bottom = 28.dp)
         ) {
-            // Traccar Account
-            SettingsCard(title = "Traccar Account") {
+            // Account
+            SettingsCard(title = "Account") {
                 val accountLine = when (connectionStatus) {
                     is ConnectionStatus.Connected -> "Signed in as ${connectionStatus.userLabel}"
                     is ConnectionStatus.Connecting -> "Signing in..."

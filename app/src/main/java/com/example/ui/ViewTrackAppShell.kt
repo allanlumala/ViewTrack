@@ -3,20 +3,25 @@ package com.example.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.History
@@ -43,8 +48,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,20 +58,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.domain.DriveUpdateParser
 import com.example.model.AppRoute
 import com.example.model.ConnectionStatus
 import com.example.model.SubscriptionGatePhase
+import com.example.ui.theme.rememberMmToDp
 import com.example.ui.components.ConnectTraccarDialog
 import com.example.ui.components.SubscriptionBlockedScreen
 import com.example.ui.components.SubscriptionSupport
@@ -94,7 +101,8 @@ private val PRIMARY_TABS = listOf(
     NavTabItem(AppRoute.FLEET, "Fleet", Icons.Filled.DirectionsCar),
     NavTabItem(AppRoute.REPORTS, "Reports", Icons.Filled.BarChart),
     NavTabItem(AppRoute.GEOFENCES, "Geofences", Icons.Filled.MyLocation),
-    NavTabItem(AppRoute.ALERTS, "Alerts", Icons.Filled.Notifications)
+    NavTabItem(AppRoute.ALERTS, "Alerts", Icons.Filled.Notifications),
+    NavTabItem(AppRoute.SETTINGS, "Settings", Icons.Filled.Settings)
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -161,15 +169,8 @@ fun ViewTrackAppShell(
     val navigateTab: (AppRoute) -> Unit = { route ->
         if (route != AppRoute.SETTINGS) {
             previousRoute = route
-            currentRoute = route
         }
-    }
-
-    val openSettings: () -> Unit = {
-        if (currentRoute != AppRoute.SETTINGS) {
-            previousRoute = currentRoute
-            currentRoute = AppRoute.SETTINGS
-        }
+        currentRoute = route
     }
 
     val openConnect: () -> Unit = {
@@ -231,101 +232,122 @@ fun ViewTrackAppShell(
 
     val useNavigationRail = widthSizeClass != WindowWidthSizeClass.Compact
 
+    val bannerHeightDp = rememberMmToDp(10.4f).coerceIn(56.dp, 72.dp)
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            Column {
-                if (showExpiryWarningBanner) {
-                    val subData = subscriptionUi.data
-                    val rem = subscriptionUi.remainingMs
-                    if (subData != null && rem != null) {
-                        SubscriptionWarningBanner(plan = subData.plan, remainingMs = rem)
-                    }
-                }
-                TopAppBar(
-                    windowInsets = if (showExpiryWarningBanner) WindowInsets(0, 0, 0, 0) else WindowInsets.statusBars,
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    navigationIcon = {
-                        if (currentRoute == AppRoute.SETTINGS) {
-                            IconButton(
-                                onClick = { currentRoute = previousRoute },
-                                modifier = Modifier.testTag("topbar_back_button")
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                Column(modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(bannerHeightDp)
+                            .padding(horizontal = 10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                Image(
+                                    painter = painterResource(id = R.drawable.viewtrack_logo),
+                                    contentDescription = "ViewTrack",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(7.dp))
+                                )
+
+                                Text(
+                                    text = currentRoute.title,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontSize = 18.sp,
+                                        lineHeight = 22.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                        } else {
-                            Image(
-                                painter = painterResource(id = R.drawable.viewtrack_logo),
-                                contentDescription = "ViewTrack",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .padding(start = 12.dp, end = 4.dp)
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                            )
-                        }
-                    },
-                    title = {
-                        Text(
-                            text = currentRoute.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    actions = {
-                        if (currentRoute == AppRoute.MAP) {
-                            IconButton(
-                                onClick = {
-                                    if (playbackState.isActive) {
-                                        viewModel.exitPlaybackMode()
-                                    } else {
-                                        viewModel.openPlaybackForDevice(selectedDeviceId)
-                                    }
-                                },
-                                modifier = Modifier.testTag("topbar_playback_button")
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (playbackState.isActive) {
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    } else {
-                                        androidx.compose.ui.graphics.Color.Transparent
-                                    }
-                                ) {
-                                    Box(modifier = Modifier.padding(6.dp)) {
-                                        Icon(
-                                            Icons.Filled.History,
-                                            contentDescription = "Historical Route Playback",
-                                            tint = if (playbackState.isActive) {
-                                                MaterialTheme.colorScheme.primary
+                                if (currentRoute == AppRoute.MAP) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable(
+                                                role = Role.Button,
+                                                onClickLabel = "Historical Route Playback",
+                                                onClick = {
+                                                    if (playbackState.isActive) {
+                                                        viewModel.exitPlaybackMode()
+                                                    } else {
+                                                        viewModel.openPlaybackForDevice(selectedDeviceId)
+                                                    }
+                                                }
+                                            )
+                                            .testTag("topbar_playback_button")
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (playbackState.isActive) {
+                                                MaterialTheme.colorScheme.primaryContainer
                                             } else {
-                                                MaterialTheme.colorScheme.onSurface
+                                                Color.Transparent
                                             }
-                                        )
+                                        ) {
+                                            Box(modifier = Modifier.padding(6.dp)) {
+                                                Icon(
+                                                    Icons.Filled.History,
+                                                    contentDescription = "Historical Route Playback",
+                                                    tint = if (playbackState.isActive) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    },
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
-                        if (currentRoute != AppRoute.SETTINGS) {
-                            IconButton(
-                                onClick = openSettings,
-                                modifier = Modifier.testTag("topbar_settings_button")
-                            ) {
-                                Icon(Icons.Filled.Settings, contentDescription = "Settings")
+
+                        if (showExpiryWarningBanner) {
+                            val subData = subscriptionUi.data
+                            val rem = subscriptionUi.remainingMs
+                            if (subData != null && rem != null) {
+                                SubscriptionWarningBanner(
+                                    plan = subData.plan,
+                                    remainingMs = rem,
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .padding(start = 32.dp, end = 36.dp)
+                                        .widthIn(max = 280.dp)
+                                )
                             }
                         }
                     }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                }
             }
         },
         bottomBar = {
-            if (!useNavigationRail && currentRoute != AppRoute.SETTINGS) {
+            if (!useNavigationRail) {
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
                     windowInsets = WindowInsets.navigationBars
@@ -345,13 +367,18 @@ fun ViewTrackAppShell(
                                         }
                                     }
                                 ) {
-                                    Icon(tab.icon, contentDescription = tab.label)
+                                    Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(20.dp))
                                 }
                             },
                             label = {
                                 Text(
                                     text = tab.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        letterSpacing = 0.sp
+                                    ),
                                     maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             },
@@ -367,7 +394,7 @@ fun ViewTrackAppShell(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (useNavigationRail && currentRoute != AppRoute.SETTINGS) {
+            if (useNavigationRail) {
                 NavigationRail(
                     containerColor = MaterialTheme.colorScheme.surface,
                     modifier = Modifier.fillMaxHeight()
